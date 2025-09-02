@@ -4,7 +4,6 @@ import type { BridgeAuthState } from "@lib/types/auth";
 import {
   createContext,
   useCallback,
-  useContext,
   useEffect,
   useState,
   type ReactNode,
@@ -21,7 +20,9 @@ export type AuthContextValue = {
   getFreshIdToken: () => Promise<string | null>;
 };
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+export const AuthContext = createContext<AuthContextValue | undefined>(
+  undefined
+);
 
 function postToHost(msg: any) {
   window.parent?.postMessage({ source: WIDGET_SOURCE, ...msg }, "*");
@@ -117,10 +118,4 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within an AuthProvider");
-  return ctx;
 };

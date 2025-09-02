@@ -1,4 +1,4 @@
-import { useAuth } from "@/context/BridgeAuthContext";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@ui";
 
 export default function AuthButton() {
