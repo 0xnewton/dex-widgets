@@ -15,6 +15,13 @@ const dirname =
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "src"),
+      "@lib": path.resolve(__dirname, "src/lib"),
+      "@ui": path.resolve(__dirname, "src/components/ui"),
+    },
+  },
   build: {
     outDir: "dist",
     sourcemap: true,
