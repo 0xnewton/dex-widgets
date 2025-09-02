@@ -109,7 +109,11 @@ class WalletBridgeHost {
         }
         case "AUTH/SIGN_IN": {
           try {
-            await this.auth.signInWithTwitter();
+            if (msg.provider === "twitter") {
+              await this.auth.signInWithTwitter();
+            } else {
+              throw new Error("Unsupported provider: " + msg.provider);
+            }
             this.reply(win, {
               source: HOST_SOURCE,
               type: "AUTH/SIGN_IN_RESULT",

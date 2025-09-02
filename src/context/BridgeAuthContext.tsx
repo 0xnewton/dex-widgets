@@ -1,5 +1,5 @@
 import { BC_NAME, HOST_SOURCE, WIDGET_SOURCE } from "@lib/config";
-import type { HostAuthToWidget } from "@lib/types";
+import type { HostAuthToWidget, WidgetAuthToHost } from "@lib/types";
 import type { BridgeAuthState } from "@lib/types/auth";
 import {
   createContext,
@@ -24,8 +24,8 @@ export const AuthContext = createContext<AuthContextValue | undefined>(
   undefined
 );
 
-function postToHost(msg: any) {
-  window.parent?.postMessage({ source: WIDGET_SOURCE, ...msg }, "*");
+function postToHost(msg: Omit<WidgetAuthToHost, "source">) {
+  window.parent?.postMessage({ ...msg, source: WIDGET_SOURCE }, "*");
 }
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       const m = ev.data as HostAuthToWidget;
-      if (!m || (m as any).source !== HOST_SOURCE) return;
+      if (!m || m.source !== HOST_SOURCE) return;
 
       switch (m.type) {
         case "AUTH/STATE":
@@ -64,7 +64,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let bc: BroadcastChannel | null = null;
     try {
       bc = new BroadcastChannel(BC_NAME);
-      bc.addEventListener("message", onMessage as any);
+      bc.addEventListener("message", onMessage);
     } catch {}
 
     // request initial state
@@ -73,7 +73,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       window.removeEventListener("message", onMessage);
       try {
-        bc?.removeEventListener("message", onMessage as any);
+        bc?.removeEventListener("message", onMessage);
         bc?.close();
       } catch {}
     };
@@ -82,7 +82,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const loginWithX = useCallback(async () => {
     setError(null);
     setWorking(true);
-    postToHost({ type: "AUTH/SIGN_IN", provider: "twitter" });
+    postToHost({
+      type: "AUTH/SIGN_IN",
+      provider: "twitter",
+    } as Omit<WidgetAuthToHost, "source">);
   }, []);
 
   const logout = useCallback(async () => {
@@ -95,7 +98,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return await new Promise<string | null>((resolve) => {
       const once = (ev: MessageEvent) => {
         const m = ev.data as HostAuthToWidget;
-        if (!m || (m as any).source !== HOST_SOURCE) return;
+        if (!m || m.source !== HOST_SOURCE) return;
         if (m.type === "AUTH/TOKEN_RESULT") {
           window.removeEventListener("message", once);
           resolve(m.ok ? m.token ?? null : null);
