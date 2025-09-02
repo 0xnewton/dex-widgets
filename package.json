@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "dev:bridge": "vite build --watch --emptyOutDir=false"
+    "dev:bridge": "vite build --watch --mode development --emptyOutDir=false"
   },
   "dependencies": {
     "@solana/wallet-standard-features": "^1.3.0",
