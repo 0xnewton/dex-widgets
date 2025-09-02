@@ -106,7 +106,7 @@ const TokenPicker = ({
   };
 
   return (
-    <div className="relative z-10 w-full max-w-sm bg-slate-900 p-5">
+    <div className="relative z-10 w-full max-w-sm bg-slate-900 p-1">
       <div className="px-4 pb-4">
         <div className="relative">
           <Input

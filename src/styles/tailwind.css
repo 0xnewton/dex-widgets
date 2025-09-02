@@ -33,7 +33,7 @@
 /* Optional: system dark-mode tweaks (if you plan to later support light) */
 /* For now we keep a dark-first palette. If you want a true light theme,
    swap these values to lighter surfaces, or invert at :root and move these to :root and the above into @media (prefers-color-scheme: dark). */
-@media (prefers-color-scheme: light) {
+/*@media (prefers-color-scheme: light) {
   :root {
     --bg: 0 0% 100%;
     --fg: 224 14% 6%;
@@ -58,6 +58,7 @@
     --muted-fg: 224 14% 30%;
   }
 }
+*/
 
 /* =========
    Tailwind v4 tokens via @theme (semantic colors, fonts, radii, shadows)

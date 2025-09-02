@@ -2,14 +2,18 @@ import { cn } from "@lib/utils";
 
 export function IconSwap({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={cn("h-5 w-5", className)}>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke-width="1.5"
+      stroke="currentColor"
+      className={cn("h-5 w-5", className)}
+    >
       <path
-        d="M7 7h11M13 7l3-3m-3 3 3 3M17 17H6m4-3-3 3m3 3-3-3"
-        stroke="currentColor"
-        strokeWidth="2"
-        fill="none"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5"
       />
     </svg>
   );

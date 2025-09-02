@@ -42,7 +42,7 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  xs: "h-8 px-2 text-sm rounded-lg",
+  xs: "h-8 px-2 text-xs rounded-lg",
   sm: "h-9 px-3 text-sm rounded-xl",
   md: "h-11 px-4 text-sm rounded-xl",
   lg: "h-12 px-5 text-base rounded-2xl",
@@ -100,7 +100,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <Comp ref={ref} className={style} disabled={isDisabled} {...props}>
         {loading ? <Spinner /> : leftIcon}
-        {size !== "icon" && <span>{children}</span>}
+        <span>{children}</span>
         {!loading && rightIcon}
       </Comp>
     );

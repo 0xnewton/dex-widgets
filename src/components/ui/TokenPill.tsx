@@ -19,7 +19,7 @@ export function TokenPill({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-2 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-white",
+        "inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm font-semibold text-white",
         className
       )}
     >

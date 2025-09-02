@@ -1,29 +1,29 @@
 import { cn } from "@lib/utils";
+import { Input, type InputSize } from "./Input";
+import { forwardRef } from "react";
 
-export function NumberField({
-  value,
-  onChange,
-  placeholder,
-  className,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  className?: string;
-}) {
+export const NumberField = forwardRef<
+  HTMLInputElement,
+  React.InputHTMLAttributes<HTMLInputElement> & { customSize?: InputSize }
+>(({ value, className, customSize = "md", ...props }, ref) => {
   return (
-    <input
+    <Input
+      ref={ref}
+      customSize={customSize}
       inputMode="decimal"
-      placeholder={placeholder}
       value={value}
       onChange={(e) => {
         const v = e.target.value.replace(/[^0-9.]/g, "");
-        onChange(v);
+        props.onChange?.({
+          ...e,
+          target: { ...e.target, value: v },
+        });
       }}
       className={cn(
-        "w-full bg-transparent text-right text-4xl font-bold tracking-tight text-white outline-none placeholder:text-zinc-500",
+        "bg-transparent text-right font-bold tracking-tight text-white outline-none border-none placeholder:text-zinc-500",
         className
       )}
+      {...props}
     />
   );
-}
+});

@@ -1,5 +1,5 @@
 import { Button } from "@ui";
-import type { PropsWithChildren } from "react";
+import { useEffect, type PropsWithChildren } from "react";
 
 type ModalVariant = "default" | "inner";
 
@@ -15,6 +15,19 @@ export const Modal = ({
   title?: string;
   variant?: ModalVariant;
 }>) => {
+  useEffect(() => {
+    if (!open) return;
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
