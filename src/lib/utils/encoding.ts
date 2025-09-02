@@ -27,3 +27,7 @@ export const hexToBytes = (hex: string): Uint8Array => {
     out[i / 2] = parseInt(s.slice(i, i + 2), 16);
   return out;
 };
+
+export const shorten = (b58: string) => {
+  return b58 ? b58.slice(0, 4) + "…" + b58.slice(-4) : "";
+};
