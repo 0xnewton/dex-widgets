@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* =========
+   Base color variables (HSL components)
+   Update --primary once to rebrand (your brand: #011559 ≈ hsl(229 93% 17%))
+   ========= */
+:root {
+  /* surfaces */
+  --bg: 224 14% 6%;
+  --fg: 210 20% 98%;
+  --card: 224 14% 8%;
+  --border: 220 13% 18%;
+  --input: 220 13% 18%;
+  --ring: 229 93% 40%;
+
+  /* brand */
+  --primary: 229 93% 17%;  /* #011559 */
+  --primary-fg: 210 20% 98%;
+
+  --secondary: 217 19% 27%;
+  --secondary-fg: 210 20% 98%;
+
+  --accent: 199 89% 48%;
+  --accent-fg: 210 20% 98%;
+
+  --destructive: 0 84% 60%;
+  --destructive-fg: 210 20% 98%;
+
+  --muted: 222 13% 16%;
+  --muted-fg: 215 20% 72%;
+}
+
+/* Optional: system dark-mode tweaks (if you plan to later support light) */
+/* For now we keep a dark-first palette. If you want a true light theme,
+   swap these values to lighter surfaces, or invert at :root and move these to :root and the above into @media (prefers-color-scheme: dark). */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: 0 0% 100%;
+    --fg: 224 14% 6%;
+    --card: 0 0% 100%;
+    --border: 220 13% 90%;
+    --input: 220 13% 90%;
+    --ring: 229 93% 40%;
+
+    --primary: 229 93% 17%;
+    --primary-fg: 0 0% 100%;
+
+    --secondary: 220 13% 95%;
+    --secondary-fg: 224 14% 6%;
+
+    --accent: 199 89% 48%;
+    --accent-fg: 0 0% 100%;
+
+    --destructive: 0 84% 60%;
+    --destructive-fg: 0 0% 100%;
+
+    --muted: 220 13% 96%;
+    --muted-fg: 224 14% 30%;
+  }
+}
+
+/* =========
+   Tailwind v4 tokens via @theme (semantic colors, fonts, radii, shadows)
+   ========= */
+@theme inline {
+  /* Colors mapped to the HSL vars above */
+  --color-bg: hsl(var(--bg));
+  --color-fg: hsl(var(--fg));
+  --color-card: hsl(var(--card));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-fg: hsl(var(--primary-fg));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-fg: hsl(var(--secondary-fg));
+  --color-accent: hsl(var(--accent));
+  --color-accent-fg: hsl(var(--accent-fg));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-fg: hsl(var(--destructive-fg));
+  --color-muted: hsl(var(--muted));
+  --color-muted-fg: hsl(var(--muted-fg));
+
+  /* Fonts (keeps your geist vars) */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New";
+
+  /* Radius & shadows */
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1rem;
+  --shadow-soft: 0 10px 25px -10px rgba(0,0,0,0.35);
+}
+
+/* =========
+   Base element styles
+   ========= */
+html, body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+}
+
+/* Focus ring default */
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px hsl(var(--color-ring) / 0.35);
+}
+
+/* Nice defaults for controls */
+button, input, select, textarea {
+  border-radius: var(--radius-xl);
+}
+
+/* Utility layer helpers (optional) */
+@layer utilities {
+  .shadow-soft { box-shadow: var(--shadow-soft); }
+}
