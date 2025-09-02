@@ -23,6 +23,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
+    "useUnknownInCatchVariables": false,
     "paths": {
       "@ui": ["src/components/ui/index.ts"],
       "@lib/*": ["src/lib/*"],

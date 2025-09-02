@@ -6,7 +6,7 @@ import type {
   WidgetToHost,
 } from "../types";
 import { bytesToBase64, hexToBytes } from "../utils";
-import { SolanaHost } from "../web3-providers/solana-host";
+import { SolanaHost } from "../web3-host/solana-host";
 
 class WalletBridgeHost {
   private cfg: BridgeConfig;
@@ -48,8 +48,7 @@ class WalletBridgeHost {
 
     if (!msg || msg.source !== WIDGET_SOURCE) return;
     if (!this.isAllowed(origin)) return this.log("Blocked origin", origin);
-    if (!(ev.source && typeof (ev.source as any).postMessage === "function"))
-      return;
+    if (!(ev.source && typeof ev.source.postMessage === "function")) return;
 
     this.widgetOrigins.set(ev.source as Window, origin);
 
@@ -73,8 +72,8 @@ class WalletBridgeHost {
         case "IFRAME/RESIZE":
           break;
       }
-    } catch (e: any) {
-      this.log("Error handling", (msg as any).type, e?.message);
+    } catch (e) {
+      this.log("Error handling", msg.type, e?.message);
     }
   };
 
@@ -88,7 +87,7 @@ class WalletBridgeHost {
         ok: true,
         payload: this.state,
       });
-    } catch (e: any) {
+    } catch (e) {
       this.reply(replyTo, {
         source: HOST_SOURCE,
         type: "WALLET/CONNECT_RESULT",
@@ -109,7 +108,7 @@ class WalletBridgeHost {
         ok: true,
         payload: this.state,
       });
-    } catch (e: any) {
+    } catch (e) {
       this.reply(replyTo, {
         source: HOST_SOURCE,
         type: "WALLET/DISCONNECT_RESULT",
@@ -135,7 +134,7 @@ class WalletBridgeHost {
         ok: true,
         resultBase64,
       });
-    } catch (e: any) {
+    } catch (e) {
       this.reply(replyTo, {
         source: HOST_SOURCE,
         type: "WALLET/SIGN_MESSAGE_RESULT",
@@ -157,7 +156,7 @@ class WalletBridgeHost {
         ok: true,
         txid,
       });
-    } catch (e: any) {
+    } catch (e) {
       this.reply(replyTo, {
         source: HOST_SOURCE,
         type: "WALLET/SEND_TX_RESULT",
@@ -206,12 +205,12 @@ export { WalletBridgeHost };
 // Auto-init when loaded as a script (kept out of widgets)
 (() => {
   if (typeof window === "undefined") return;
-  const cfg = (window as any).DEX_BRIDGE_CONFIG;
+  const cfg = window.DEX_BRIDGE_CONFIG;
   if (!cfg || !Array.isArray(cfg.widgetOrigins) || !cfg.widgetOrigins.length) {
     console.warn("[WalletBridgeHost] Missing widgetOrigins; not started.");
     return;
   }
   const host = new WalletBridgeHost(cfg);
   host.init();
-  (window as any).__DEX_WALLET_BRIDGE__ = host;
+  window.__DEX_WALLET_BRIDGE__ = host;
 })();
