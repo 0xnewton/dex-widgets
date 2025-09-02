@@ -35,7 +35,7 @@ const variants: Record<ButtonVariant, string> = {
     "bg-secondary text-secondary-fg hover:opacity-95 active:opacity-90 shadow-soft ",
   outline:
     "bg-transparent text-fg border border-border hover:bg-card shadow-soft ",
-  ghost: "bg-transparent text-fg hover:bg-card",
+  ghost: "bg-transparent text-fg hover:opacity-95",
   destructive:
     "bg-destructive text-destructive-fg hover:opacity-95 active:opacity-90 shadow-soft ",
   unstyled: "",
