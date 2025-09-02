@@ -1,4 +1,15 @@
 import type { HOST_SOURCE, WIDGET_SOURCE } from "../config";
+import type { BridgeAuthState } from "./auth";
+
+// Ambient typings
+declare global {
+  interface Window {
+    DEX_BRIDGE_CONFIG?: BridgeConfig;
+    phantom?: { solana?: any };
+    solana?: any; // Wallet Standard compatible injection (top page)
+    __DEX_WALLET_BRIDGE__?: any; // for debugging
+  }
+}
 
 type Chain = "solana";
 
@@ -54,7 +65,8 @@ export type WidgetToHost =
       instanceId?: string;
       type: "IFRAME/RESIZE";
       height: number;
-    };
+    }
+  | WidgetAuthToHost;
 
 // Host -> Widget
 export type HostToWidget =
@@ -86,14 +98,33 @@ export type HostToWidget =
       ok: boolean;
       error?: string;
       txid?: string;
+    }
+  | HostAuthToWidget;
+
+export type HostAuthToWidget =
+  | { source: typeof HOST_SOURCE; type: "AUTH/STATE"; payload: BridgeAuthState }
+  | {
+      source: typeof HOST_SOURCE;
+      type: "AUTH/SIGN_IN_RESULT";
+      ok: boolean;
+      error?: string;
+    }
+  | {
+      source: typeof HOST_SOURCE;
+      type: "AUTH/SIGN_OUT_RESULT";
+      ok: boolean;
+      error?: string;
+    }
+  | {
+      source: typeof HOST_SOURCE;
+      type: "AUTH/TOKEN_RESULT";
+      ok: boolean;
+      token?: string | null;
+      error?: string;
     };
 
-// Ambient typings
-declare global {
-  interface Window {
-    DEX_BRIDGE_CONFIG?: BridgeConfig;
-    phantom?: { solana?: any };
-    solana?: any; // Wallet Standard compatible injection (top page)
-    __DEX_WALLET_BRIDGE__?: any; // for debugging
-  }
-}
+export type WidgetAuthToHost =
+  | { source: typeof WIDGET_SOURCE; type: "AUTH/REQUEST_STATE" }
+  | { source: typeof WIDGET_SOURCE; type: "AUTH/SIGN_IN"; provider: "twitter" }
+  | { source: typeof WIDGET_SOURCE; type: "AUTH/SIGN_OUT" }
+  | { source: typeof WIDGET_SOURCE; type: "AUTH/GET_TOKEN" };

@@ -1,23 +1,35 @@
+import { FirebaseAuthHost } from "@lib/auth-host/firebase-auth-host";
 import { BC_NAME, HOST_SOURCE, WIDGET_SOURCE } from "../config";
 import type {
   BridgeConfig,
+  HostAuthToWidget,
   HostToWidget,
   SolanaState,
   WidgetToHost,
 } from "../types";
 import { bytesToBase64, hexToBytes } from "../utils";
 import { SolanaHost } from "../web3-host/solana-host";
+import type { BridgeAuthState } from "@lib/types/auth";
 
 class WalletBridgeHost {
   private cfg: BridgeConfig;
   private sol: SolanaHost;
+
+  // --- wallet state ---
   private state: SolanaState = {
     connected: false,
     chain: null,
     publicKeyBase58: null,
   };
+
+  // --- broadcast plumbing ---
   private bc: BroadcastChannel | null = null;
-  private widgetOrigins = new WeakMap<Window, string>();
+  private widgetOrigins = new WeakMap<Window, string>(); // Window -> origin for replies
+  private clients = new Set<Window>(); // iterable set of widget windows
+
+  // --- auth ---
+  private auth = new FirebaseAuthHost();
+  private authState: BridgeAuthState = { authenticated: false, user: null };
 
   constructor(cfg: BridgeConfig) {
     this.cfg = cfg;
@@ -31,7 +43,17 @@ class WalletBridgeHost {
 
   init() {
     window.addEventListener("message", this.onMessage);
-    this.broadcastState();
+
+    // start Firebase auth listener -> keeps authState in sync & broadcasts
+    this.auth.init((s) => {
+      this.authState = s;
+      this.broadcastAuth();
+    });
+
+    // initial emits so any already-mounted widgets get something fast
+    this.broadcastWallet();
+    this.broadcastAuth();
+
     this.log("Solana WalletBridgeHost initialized");
   }
 
@@ -45,42 +67,117 @@ class WalletBridgeHost {
   private onMessage = async (ev: MessageEvent) => {
     const origin = ev.origin;
     const msg: WidgetToHost = ev.data;
-
     if (!msg || msg.source !== WIDGET_SOURCE) return;
     if (!this.isAllowed(origin)) return this.log("Blocked origin", origin);
     if (!(ev.source && typeof ev.source.postMessage === "function")) return;
 
-    this.widgetOrigins.set(ev.source as Window, origin);
+    // track the widget window + its origin for future broadcasts/replies
+    const win = ev.source as Window;
+    this.clients.add(win);
+    this.widgetOrigins.set(win, origin);
 
     try {
       switch (msg.type) {
         case "WALLET/REQUEST_STATE":
-          this.sendStateTo(ev.source as Window);
+          this.sendStateTo(win);
           break;
+
         case "WALLET/CONNECT":
-          await this.handleConnect(ev.source as Window);
+          await this.handleConnect(win);
           break;
+
         case "WALLET/DISCONNECT":
-          await this.handleDisconnect(ev.source as Window);
+          await this.handleDisconnect(win);
           break;
+
         case "WALLET/SIGN_MESSAGE":
-          await this.handleSignMessage(ev.source as Window, msg.payload);
+          await this.handleSignMessage(win, msg.payload);
           break;
+
         case "WALLET/SEND_TX":
-          await this.handleSendTx(ev.source as Window, msg.payload);
+          await this.handleSendTx(win, msg.payload);
           break;
+
         case "IFRAME/RESIZE":
+          // no-op here
           break;
+
+        // ===== AUTH =====
+        case "AUTH/REQUEST_STATE": {
+          this.sendAuthStateTo(win, origin);
+          break;
+        }
+        case "AUTH/SIGN_IN": {
+          try {
+            await this.auth.signInWithTwitter();
+            this.reply(win, {
+              source: HOST_SOURCE,
+              type: "AUTH/SIGN_IN_RESULT",
+              ok: true,
+            });
+            // onAuthStateChanged will trigger broadcastAuth()
+          } catch (e) {
+            this.reply(win, {
+              source: HOST_SOURCE,
+              type: "AUTH/SIGN_IN_RESULT",
+              ok: false,
+              error: e?.message || String(e),
+            });
+          }
+          break;
+        }
+        case "AUTH/SIGN_OUT": {
+          try {
+            await this.auth.signOut();
+            this.reply(win, {
+              source: HOST_SOURCE,
+              type: "AUTH/SIGN_OUT_RESULT",
+              ok: true,
+            });
+            // broadcast happens via onAuthStateChanged
+          } catch (e) {
+            this.reply(win, {
+              source: HOST_SOURCE,
+              type: "AUTH/SIGN_OUT_RESULT",
+              ok: false,
+              error: e?.message || String(e),
+            });
+          }
+          break;
+        }
+        case "AUTH/GET_TOKEN": {
+          try {
+            const token = await this.auth.getFreshIdToken();
+            const ok = !!token;
+            this.reply(win, {
+              source: HOST_SOURCE,
+              type: "AUTH/TOKEN_RESULT",
+              ok,
+              token: token ?? null,
+              error: ok ? undefined : "No token",
+            });
+          } catch (e) {
+            this.reply(win, {
+              source: HOST_SOURCE,
+              type: "AUTH/TOKEN_RESULT",
+              ok: false,
+              error: e?.message || String(e),
+            });
+          }
+          break;
+        }
       }
     } catch (e) {
       this.log("Error handling", msg.type, e?.message);
     }
   };
 
+  // ---- wallet ops ----
+
   private async handleConnect(replyTo: Window) {
     try {
       this.state = await this.sol.connect();
-      this.broadcastState();
+      this.broadcastWallet();
       this.reply(replyTo, {
         source: HOST_SOURCE,
         type: "WALLET/CONNECT_RESULT",
@@ -101,7 +198,7 @@ class WalletBridgeHost {
     try {
       await this.sol.disconnect();
       this.state = { connected: false, chain: null, publicKeyBase58: null };
-      this.broadcastState();
+      this.broadcastWallet();
       this.reply(replyTo, {
         source: HOST_SOURCE,
         type: "WALLET/DISCONNECT_RESULT",
@@ -166,12 +263,9 @@ class WalletBridgeHost {
     }
   }
 
-  private broadcastState() {
-    try {
-      this.bc?.postMessage({ type: "WALLET/STATE", payload: this.state });
-    } catch {}
-  }
+  // ---- broadcasting helpers ----
 
+  /** Send wallet state to one known window */
   private sendStateTo(target: Window) {
     const origin = this.widgetOrigins.get(target) || "*";
     target.postMessage(
@@ -184,6 +278,66 @@ class WalletBridgeHost {
     );
   }
 
+  /** Broadcast wallet state to all widgets (windows + BroadcastChannel) */
+  private broadcastWallet() {
+    const msg: HostToWidget = {
+      source: HOST_SOURCE,
+      type: "WALLET/STATE",
+      payload: this.state,
+    };
+    this.broadcastToAllWidgets(msg);
+  }
+
+  /** Broadcast auth state to all widgets (windows + BroadcastChannel) */
+  private broadcastAuth() {
+    const msg: HostAuthToWidget = {
+      source: HOST_SOURCE,
+      type: "AUTH/STATE",
+      payload: this.authState,
+    };
+    this.broadcastToAllWidgets(msg);
+  }
+
+  /** Send auth state to exactly one target (using its stored origin) */
+  private sendAuthStateTo(target: Window, origin: string) {
+    const msg: HostAuthToWidget = {
+      source: HOST_SOURCE,
+      type: "AUTH/STATE",
+      payload: this.authState,
+    };
+    target.postMessage(msg, origin || "*");
+  }
+
+  /** Generic broadcaster: every known iframe + BroadcastChannel */
+  private broadcastToAllWidgets(msg: HostToWidget | HostAuthToWidget) {
+    // 1) windows we’ve seen (cross-origin safe)
+    for (const win of this.clients) {
+      const origin = this.widgetOrigins.get(win) || "*";
+      this.safePost(win, origin, msg);
+    }
+    // 2) same-origin BroadcastChannel
+    try {
+      this.bc?.postMessage(msg);
+    } catch {}
+  }
+
+  /** Safe postMessage with cleanup if the target went away */
+  private safePost(target: Window, origin: string, msg: unknown) {
+    try {
+      target.postMessage(msg, origin === "null" ? "*" : origin);
+    } catch {
+      // window likely navigated/closed; drop it
+      try {
+        this.clients.delete(target);
+      } catch {}
+      try {
+        this.widgetOrigins.delete(target);
+      } catch {}
+    }
+  }
+
+  // ---- misc ----
+
   private reply(target: Window, msg: HostToWidget) {
     const origin = this.widgetOrigins.get(target) || "*";
     target.postMessage(msg, origin);
@@ -195,6 +349,7 @@ class WalletBridgeHost {
       this.cfg.widgetOrigins.includes(origin)
     );
   }
+
   private log(...args: any[]) {
     if (this.cfg.debug) console.debug("[WalletBridgeHost]", ...args);
   }

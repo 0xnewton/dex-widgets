@@ -11,12 +11,12 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "dev:bridge": "vite build --watch --emptyOutDir=false"
-
   },
   "dependencies": {
     "@solana/wallet-standard-features": "^1.3.0",
     "@wallet-standard/app": "^1.1.0",
     "@wallet-standard/features": "^1.1.0",
+    "firebase": "^12.2.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },
