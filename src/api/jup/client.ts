@@ -137,12 +137,10 @@ export class JupClient {
   }): Promise<SolanaToken[]> {
     const tag = tokensOpts.tag ?? "verified";
     const limit = Math.max(1, Math.min(5000, tokensOpts.limit ?? 100));
-    console.log("fetching tokens with tag", tag, "and limit", limit);
     const tokens = await this.request<SolanaToken[]>(`/tokens/v2/tag`, {
       method: "GET",
       query: { query: tag },
     });
-    console.log("yooo?");
     return tokens.slice(0, limit);
   }
 

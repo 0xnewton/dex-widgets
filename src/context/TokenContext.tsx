@@ -42,11 +42,9 @@ export function TokensProvider({
 
   const refresh = useCallback(
     async (tag: string = defaultTag) => {
-      console.log("Refreshing tokens with tag", tag);
       setState((s) => ({ ...s, isLoading: true, error: undefined }));
       try {
         const tokens = await jup.getTokens({ tag, limit: 100 });
-        console.log(`Fetched ${tokens.length} tokens`);
         setState({
           tokens,
           byMint: index(tokens),

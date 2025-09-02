@@ -45,10 +45,10 @@ export function useBridgedWallet(opts?: UseBridgedWalletOptions) {
       new Promise((resolve, reject) => {
         const onMessage = (ev: MessageEvent) => {
           const m = ev.data as HostToWidget;
-          if (!m || (m as any).source !== HOST_SOURCE) return;
+          if (!m || m.source !== HOST_SOURCE) return;
           if (m.type === type) {
             cleanup();
-            resolve(m as any);
+            resolve(m as Extract<HostToWidget, { type: T }>);
           }
         };
         const timer = setTimeout(() => {
@@ -70,7 +70,7 @@ export function useBridgedWallet(opts?: UseBridgedWalletOptions) {
   React.useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       const m = ev.data as HostToWidget;
-      if (!m || (m as any).source !== HOST_SOURCE) return;
+      if (!m || m.source !== HOST_SOURCE) return;
 
       switch (m.type) {
         case "WALLET/STATE":

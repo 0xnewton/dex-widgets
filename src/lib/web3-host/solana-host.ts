@@ -93,13 +93,13 @@ export class SolanaHost implements Web3Host<SolanaState> {
     if (!w) {
       if (list.length === 0) {
         // Legacy fallback: Phantom-style injection
-        const a = (window as any).phantom?.solana ?? (window as any).solana;
+        const a = window.phantom?.solana ?? window.solana;
         if (!a?.connect) throw new Error("No Solana wallet detected.");
         await a.connect();
         this.wallet = null;
         this.accountAddress = a.publicKey?.toBase58?.() ?? null;
         // remember Phantom as the preferred wallet for next time
-        if ((window as any).phantom?.solana)
+        if (window.phantom?.solana)
           localStorage.setItem(LS_PREFERRED, "Phantom");
         this.attachLegacyEvents(a);
         this.emit();
@@ -127,13 +127,12 @@ export class SolanaHost implements Web3Host<SolanaState> {
     }
 
     // 4) Final legacy fallback (very rare if we reached here)
-    const a = (window as any).phantom?.solana ?? (window as any).solana;
+    const a = window.phantom?.solana ?? window.solana;
     if (a?.connect) {
       await a.connect();
       this.wallet = null;
       this.accountAddress = a.publicKey?.toBase58?.() ?? null;
-      if ((window as any).phantom?.solana)
-        localStorage.setItem(LS_PREFERRED, "Phantom");
+      if (window.phantom?.solana) localStorage.setItem(LS_PREFERRED, "Phantom");
       this.attachLegacyEvents(a);
       this.emit();
       return this.snapshot();
@@ -271,7 +270,7 @@ export class SolanaHost implements Web3Host<SolanaState> {
       });
       const raw: Uint8Array =
         signed?.signedTransaction ?? signed?.transaction ?? signed;
-      const provider: any = window.solana ?? window.phantom?.solana;
+      const provider = window.solana ?? window.phantom?.solana;
       if (!provider?.request)
         throw new Error("No provider.request to send transaction");
       const txid: string = await provider.request({
