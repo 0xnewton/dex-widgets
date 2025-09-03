@@ -1,3 +1,4 @@
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 import { useTokens } from "@/hooks/useTokens";
 import type { SolanaToken } from "@lib/types";
 import { cn } from "@lib/utils";
@@ -46,34 +47,32 @@ const TokenPicker = ({
     [tokens, excludeSet]
   );
 
-  // Debounced search (remote via Jupiter when query long enough), otherwise local
-  useEffect(() => {
-    let cancelled = false;
-    const doWork = async () => {
-      if (query.trim().length >= minSearchChars) {
+  useDebouncedEffect(
+    async (signal) => {
+      const q = query.trim();
+
+      if (q.length >= minSearchChars) {
         try {
-          const remote = await search(query);
-          if (!cancelled) {
-            const filtered = remote.filter((t) => !excludeSet.has(t.id));
-            setResults(filtered);
-            setActive(0);
-            return;
-          }
+          const remote = await search(q);
+          if (signal.aborted) return;
+
+          const filtered = remote.filter((t) => !excludeSet.has(t.id));
+          setResults(filtered);
+          setActive(0);
+          return;
         } catch {
-          // fall back to local on failure
+          // fall through to local
         }
       }
-      if (!cancelled) {
-        setResults(filterLocal(query));
+
+      if (!signal.aborted) {
+        setResults(filterLocal(q));
         setActive(0);
       }
-    };
-    const id = setTimeout(doWork, 180); // small debounce
-    return () => {
-      cancelled = true;
-      clearTimeout(id);
-    };
-  }, [query, search, filterLocal, excludeSet, minSearchChars]);
+    },
+    [query, search, filterLocal, excludeSet, minSearchChars],
+    180
+  );
 
   useEffect(() => {
     setResults(filterLocal(""));
