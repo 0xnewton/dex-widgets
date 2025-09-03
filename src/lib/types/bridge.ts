@@ -127,4 +127,7 @@ export type WidgetAuthToHost =
   | { source: typeof WIDGET_SOURCE; type: "AUTH/REQUEST_STATE" }
   | { source: typeof WIDGET_SOURCE; type: "AUTH/SIGN_IN"; provider: "twitter" }
   | { source: typeof WIDGET_SOURCE; type: "AUTH/SIGN_OUT" }
-  | { source: typeof WIDGET_SOURCE; type: "AUTH/GET_TOKEN" };
+  | {
+      source: typeof WIDGET_SOURCE;
+      type: "AUTH/GET_TOKEN";
+    };

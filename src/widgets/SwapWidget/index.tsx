@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Row,
   Badge,
@@ -16,10 +16,14 @@ import type { SolanaToken } from "@lib/types";
 import TokenPicker from "../TokenPicker";
 import { useTokens } from "@/hooks/useTokens";
 import { getUSDValue } from "@lib/utils/tokens";
+import { useApiClient } from "@/hooks/useApiClient";
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 
 export default function SwapWidget() {
-  const [sellAmt, setSellAmt] = useState("120");
-  const [buyAmt, setBuyAmt] = useState("53468.808102");
+  const apiClient = useApiClient();
+  const [quote, setQuote] = useState<any>(null);
+  const [loadingQuote, setLoadingQuote] = useState(false);
+  const [sellAmt, setSellAmt] = useState(0);
   const [inputMint, setInputMint] = useState<SolanaToken | null>(null);
   const [outputMint, setOutputMint] = useState<SolanaToken | null>(null);
   const [inputMintPickerOpen, setInputMintPickerOpen] = useState(false);
@@ -29,24 +33,65 @@ export default function SwapWidget() {
   const inputMintUsdValue = inputMint
     ? getUSDValue(Number(sellAmt), inputMint)
     : 0;
-  const outputMintUsdValue = outputMint
-    ? getUSDValue(Number(buyAmt), outputMint)
-    : 0;
+  const { outputMintUsdValue, buyAmt } = useMemo((): {
+    outputMintUsdValue: number;
+    buyAmt: number;
+  } => {
+    if (sellAmt === 0 || !quote) return { outputMintUsdValue: 0, buyAmt: 0 };
+    const outputMintUsdValue =
+      outputMint?.decimals && quote?.quote?.outAmount
+        ? getUSDValue(
+            Number(quote.quote.outAmount) / 10 ** outputMint.decimals,
+            outputMint
+          )
+        : 0;
+    const buyAmt =
+      quote?.quote?.outAmount && outputMint?.decimals
+        ? Number(quote.quote.outAmount) / 10 ** outputMint.decimals
+        : 0;
+    return { outputMintUsdValue, buyAmt };
+  }, [quote, outputMint, sellAmt]);
   const costOfInputMintInOutputMint = (
     (inputMint?.usdPrice || 0) / (outputMint?.usdPrice || 0)
   ).toFixed(7);
-  const percentChange = (
-    ((outputMintUsdValue - inputMintUsdValue) / inputMintUsdValue) *
-    100
-  ).toFixed(2);
+  const percentChange =
+    ((outputMintUsdValue - inputMintUsdValue) / inputMintUsdValue) * 100;
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { value } = e.target;
-    setSellAmt(value);
+    setSellAmt(Number(value));
   };
-  const handleOutputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { value } = e.target;
-    setBuyAmt(value);
-  };
+
+  useDebouncedEffect(
+    async (signal) => {
+      if (
+        !inputMint ||
+        !outputMint ||
+        !inputMint.decimals ||
+        !outputMint?.decimals ||
+        sellAmt <= 0
+      )
+        return;
+      setLoadingQuote(true);
+      try {
+        const res = await apiClient.swap.getQuote({
+          inputMint: inputMint.id,
+          outputMint: outputMint.id,
+          amount: Number(sellAmt) * 10 ** inputMint.decimals,
+          dynamicSlippage: true,
+          slippageBps: 50,
+        });
+        setQuote(res.quote);
+        if (signal.aborted) return;
+      } catch (err) {
+        if (signal.aborted) return;
+        setQuote(null);
+      } finally {
+        if (!signal.aborted) setLoadingQuote(false);
+      }
+    },
+    [inputMint, outputMint, sellAmt, apiClient],
+    250
+  );
 
   useEffect(() => {
     if (tokens.length && !inputMint) {
@@ -76,9 +121,7 @@ export default function SwapWidget() {
     const prevInput = inputMint;
     setInputMint(outputMint);
     setOutputMint(prevInput);
-    const prevSellAmt = sellAmt;
-    setSellAmt(buyAmt);
-    setBuyAmt(prevSellAmt);
+    setSellAmt(buyAmt || 0);
     setRotatedSwapButton(!rotatedSwapButton);
   };
 
@@ -229,12 +272,15 @@ export default function SwapWidget() {
               <div className="text-right">
                 <NumberField
                   value={buyAmt}
-                  onChange={handleOutputChange}
                   disabled={true}
                   customSize="xl"
                   className="pr-0"
                 />
-                <div className="text-sm text-zinc-500">{`$${outputMintUsdValue} (${percentChange}%)`}</div>
+                <div className="text-sm text-zinc-500">{`$${outputMintUsdValue}${
+                  isNaN(percentChange)
+                    ? ""
+                    : " (" + percentChange.toFixed(2) + "%)"
+                }`}</div>
               </div>
             </Row>
           </Section>

@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { setTokenProvider } from "@/lib/auth-host/auth-token-registry";
 
 export type AuthContextValue = {
   user: BridgeAuthState["user"];
@@ -108,6 +109,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       postToHost({ type: "AUTH/GET_TOKEN" });
     });
   }, []);
+
+  useEffect(() => {
+    // register globally so non-React classes can fetch tokens
+    setTokenProvider(getFreshIdToken);
+  }, [getFreshIdToken]);
 
   const value: AuthContextValue = {
     user: auth.user,
