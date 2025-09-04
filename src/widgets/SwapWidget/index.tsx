@@ -16,12 +16,12 @@ import type { SolanaToken } from "@lib/types";
 import TokenPicker from "../TokenPicker";
 import { useTokens } from "@/hooks/useTokens";
 import { getUSDValue } from "@lib/utils/tokens";
-import { useApiClient } from "@/hooks/useApiClient";
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
+import { jup } from "@/api/jup";
+import type { QuoteResponse } from "@jup-ag/api";
 
 export default function SwapWidget() {
-  const apiClient = useApiClient();
-  const [quote, setQuote] = useState<any>(null);
+  const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [sellAmt, setSellAmt] = useState(0);
   const [inputMint, setInputMint] = useState<SolanaToken | null>(null);
@@ -33,24 +33,26 @@ export default function SwapWidget() {
   const inputMintUsdValue = inputMint
     ? getUSDValue(Number(sellAmt), inputMint)
     : 0;
+
   const { outputMintUsdValue, buyAmt } = useMemo((): {
     outputMintUsdValue: number;
     buyAmt: number;
   } => {
     if (sellAmt === 0 || !quote) return { outputMintUsdValue: 0, buyAmt: 0 };
     const outputMintUsdValue =
-      outputMint?.decimals && quote?.quote?.outAmount
+      outputMint?.decimals && quote.outAmount
         ? getUSDValue(
-            Number(quote.quote.outAmount) / 10 ** outputMint.decimals,
+            Number(quote.outAmount) / 10 ** outputMint.decimals,
             outputMint
           )
         : 0;
     const buyAmt =
-      quote?.quote?.outAmount && outputMint?.decimals
-        ? Number(quote.quote.outAmount) / 10 ** outputMint.decimals
+      quote.outAmount && outputMint?.decimals
+        ? Number(quote.outAmount) / 10 ** outputMint.decimals
         : 0;
     return { outputMintUsdValue, buyAmt };
   }, [quote, outputMint, sellAmt]);
+
   const costOfInputMintInOutputMint = (
     (inputMint?.usdPrice || 0) / (outputMint?.usdPrice || 0)
   ).toFixed(7);
@@ -73,14 +75,15 @@ export default function SwapWidget() {
         return;
       setLoadingQuote(true);
       try {
-        const res = await apiClient.swap.getQuote({
+        const quote = await jup.getQuote({
           inputMint: inputMint.id,
           outputMint: outputMint.id,
           amount: Number(sellAmt) * 10 ** inputMint.decimals,
           dynamicSlippage: true,
           slippageBps: 50,
         });
-        setQuote(res.quote);
+        console.log(quote);
+        setQuote(quote);
         if (signal.aborted) return;
       } catch (err) {
         if (signal.aborted) return;
@@ -89,7 +92,7 @@ export default function SwapWidget() {
         if (!signal.aborted) setLoadingQuote(false);
       }
     },
-    [inputMint, outputMint, sellAmt, apiClient],
+    [inputMint, outputMint, sellAmt],
     250
   );
 

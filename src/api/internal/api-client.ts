@@ -24,3 +24,5 @@ export class ApiClient extends BaseApiClient {
     this.swap = new SwapApiController(this.config);
   }
 }
+
+export const apiClient = new ApiClient(BASE_API_URL);

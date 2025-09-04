@@ -3,6 +3,12 @@ import type { SolanaToken } from "@lib/types";
 import type { JupClientOptions, RequestOptions } from "./types";
 import { buildQuery, jitter, parseRetryAfterSeconds, sleep } from "./utils";
 import { JupApiError } from "./errors";
+import {
+  SwapApi,
+  createJupiterApiClient,
+  type QuoteGetRequest,
+  type QuoteResponse,
+} from "@jup-ag/api";
 
 export class JupClient {
   private baseUrl: string;
@@ -12,6 +18,7 @@ export class JupClient {
   private timeoutMs: number;
   private nextRevalidate?: number;
   private _fetch: typeof fetch;
+  client: SwapApi;
 
   constructor(opts: JupClientOptions = {}) {
     this.baseUrl = opts.baseUrl ?? JUP_API_ENDPOINT;
@@ -21,6 +28,7 @@ export class JupClient {
     this.timeoutMs = opts.timeoutMs ?? 15_000;
     this.nextRevalidate = opts.nextRevalidate;
     this._fetch = (opts.fetchImpl ?? fetch).bind(globalThis);
+    this.client = createJupiterApiClient();
   }
 
   /** Generic, typed request method */
@@ -151,6 +159,10 @@ export class JupClient {
       method: "GET",
       query: { query: q },
     });
+  }
+
+  async getQuote(params: QuoteGetRequest): Promise<QuoteResponse> {
+    return this.client.quoteGet(params);
   }
 }
 
