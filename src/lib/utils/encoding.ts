@@ -5,7 +5,6 @@ export const base64ToBytes = (b64: string): Uint8Array => {
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
-  // @ts-ignore Node fallback
   return Uint8Array.from(Buffer.from(b64, "base64"));
 };
 
@@ -15,7 +14,6 @@ export const bytesToBase64 = (bytes: Uint8Array): string => {
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     return btoa(bin);
   }
-  // @ts-ignore Node fallback
   return Buffer.from(bytes).toString("base64");
 };
 

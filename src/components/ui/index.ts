@@ -14,3 +14,4 @@ export * from "./Divider";
 export * from "./Modal";
 export * from "./Spinner";
 export * from "./ToolTip";
+export * from "./SkeletonBox";

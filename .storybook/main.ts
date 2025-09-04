@@ -1,4 +1,5 @@
 import type { StorybookConfig } from "@storybook/react-vite";
+import { nodePolyfills } from "vite-plugin-node-polyfills";
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.mdx", "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
@@ -11,6 +12,12 @@ const config: StorybookConfig = {
   framework: {
     name: "@storybook/react-vite",
     options: {},
+  },
+  viteFinal: async (cfg) => {
+    cfg.plugins = cfg.plugins || [];
+    cfg.plugins.push(nodePolyfills({ globals: { Buffer: true } }));
+    cfg.optimizeDeps = { ...(cfg.optimizeDeps ?? {}), include: ["buffer"] };
+    return cfg;
   },
   staticDirs: ["../dist"],
   managerHead: (head) => `
