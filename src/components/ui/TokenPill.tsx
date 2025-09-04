@@ -7,12 +7,14 @@ export function TokenPill({
   ticker,
   iconUrl,
   variant = "default",
+  className,
 }: {
   ticker: string;
   iconUrl?: string;
   variant?: TokenPillVariant;
+  className?: string;
 }) {
-  const className =
+  const style =
     variant === "button"
       ? "cursor-pointer hover:brightness-105 shadow-soft"
       : "";
@@ -20,6 +22,7 @@ export function TokenPill({
     <div
       className={cn(
         "inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm font-semibold text-white",
+        style,
         className
       )}
     >

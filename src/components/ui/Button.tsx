@@ -9,7 +9,7 @@ type ButtonVariant =
   | "ghost"
   | "destructive"
   | "unstyled";
-type ButtonSize = "xs" | "sm" | "md" | "lg" | "icon";
+type ButtonSize = "xs" | "sm" | "md" | "lg" | "xl" | "icon";
 
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
@@ -23,9 +23,9 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 const base = cn(
   "inline-flex items-center justify-center gap-2 font-medium transition",
   "focus-visible:ring-2 focus-visible:ring-offset-0",
-  "disabled:opacity-60 disabled:pointer-events-none",
-  "select-none cursor-pointer", // always show pointer
-  "hover:brightness-105 shadow-soft" // subtle feedback
+  "disabled:opacity-60 disabled:cursor-not-allowed",
+  "select-none cursor-pointer",
+  "hover:brightness-105 shadow-soft"
 );
 
 const variants: Record<ButtonVariant, string> = {
@@ -46,6 +46,7 @@ const sizes: Record<ButtonSize, string> = {
   sm: "h-9 px-3 text-sm rounded-xl",
   md: "h-11 px-4 text-sm rounded-xl",
   lg: "h-12 px-5 text-base rounded-2xl",
+  xl: "h-14 px-6 text-lg rounded-2xl",
   icon: "h-10 w-10 rounded-xl",
 };
 

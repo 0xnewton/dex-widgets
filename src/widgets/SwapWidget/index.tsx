@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Row,
   Badge,
@@ -8,153 +8,101 @@ import {
   IconSwap,
   TokenPill,
   NumberField,
-  Banner,
   Divider,
   Modal,
   SkeletonBox,
 } from "@ui";
 import type { SolanaToken } from "@lib/types";
 import TokenPicker from "../TokenPicker";
-import { useTokens } from "@/hooks/useTokens";
-import { getUSDValue } from "@lib/utils/tokens";
-import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
-import { jup } from "@/api/jup";
-import type { QuoteResponse } from "@jup-ag/api";
-import { useTokenBalance } from "@/hooks/useTokenBalance";
-import { useBridgedWallet } from "@/hooks/useBridgedWallet";
+import { useSwap } from "@/hooks/useSwap";
+import { formatWithCommas } from "@lib/utils/numbers";
+import { cn } from "@lib/utils";
 
-export default function SwapWidget() {
+const SwapWidget = () => {
   const {
-    connected,
+    inputMint,
+    outputMint,
+    sellAmt,
+    setSellAmt,
+    setInputMint,
+    setOutputMint,
+    inputTokenBalance,
+    outputTokenBalance,
+    loadingQuote,
+    buyAmt,
+    inputMintUsdValue,
+    outputMintUsdValue,
+    percentChange,
+    costOfInputMintInOutputMint,
+    refetch,
+    onSwap,
     pubkey,
-    connecting,
-    error,
-    connect,
-    disconnect,
-    copyAddress,
-  } = useBridgedWallet();
-  const [quote, setQuote] = useState<QuoteResponse | null>(null);
-  const [loadingQuote, setLoadingQuote] = useState(false);
-  const [sellAmt, setSellAmt] = useState(0);
-  const [inputMint, setInputMint] = useState<SolanaToken | null>(null);
-  const [outputMint, setOutputMint] = useState<SolanaToken | null>(null);
+    connected,
+    quote,
+    refetching,
+  } = useSwap({ debounceMs: 250 });
+  const [rotatedSwapButton, setRotatedSwapButton] = useState(false);
   const [inputMintPickerOpen, setInputMintPickerOpen] = useState(false);
   const [outputMintPickerOpen, setOutputMintPickerOpen] = useState(false);
-  const { tokens } = useTokens();
-  const [rotatedSwapButton, setRotatedSwapButton] = useState(false);
-  const { data: inputTokenBalance, loading: inputBalanceLoading } =
-    useTokenBalance(pubkey ?? undefined, inputMint?.id);
-  const { data: outputTokenBalance, loading: outputBalanceLoading } =
-    useTokenBalance(pubkey ?? undefined, outputMint?.id);
-  const inputMintUsdValue = inputMint
-    ? getUSDValue(Number(sellAmt), inputMint)
-    : 0;
-
-  const { outputMintUsdValue, buyAmt } = useMemo((): {
-    outputMintUsdValue: number;
-    buyAmt: number;
-  } => {
-    if (sellAmt === 0 || !quote) return { outputMintUsdValue: 0, buyAmt: 0 };
-    const outputMintUsdValue =
-      outputMint?.decimals && quote.outAmount
-        ? getUSDValue(
-            Number(quote.outAmount) / 10 ** outputMint.decimals,
-            outputMint
-          )
-        : 0;
-    const buyAmt =
-      quote.outAmount && outputMint?.decimals
-        ? Number(quote.outAmount) / 10 ** outputMint.decimals
-        : 0;
-    return { outputMintUsdValue, buyAmt };
-  }, [quote, outputMint, sellAmt]);
-
-  const costOfInputMintInOutputMint = (
-    (inputMint?.usdPrice || 0) / (outputMint?.usdPrice || 0)
-  ).toFixed(7);
-  const percentChange =
-    ((outputMintUsdValue - inputMintUsdValue) / inputMintUsdValue) * 100;
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { value } = e.target;
-    setSellAmt(Number(value));
-  };
-
-  useDebouncedEffect(
-    async (signal) => {
-      if (
-        !inputMint ||
-        !outputMint ||
-        !inputMint.decimals ||
-        !outputMint?.decimals ||
-        sellAmt <= 0
-      ) {
-        setLoadingQuote(false);
-        return;
-      }
-      try {
-        const quote = await jup.getQuote({
-          inputMint: inputMint.id,
-          outputMint: outputMint.id,
-          amount: Math.round(Number(sellAmt) * 10 ** inputMint.decimals),
-          dynamicSlippage: true,
-          slippageBps: 50,
-        });
-        setQuote(quote);
-        if (signal.aborted) return;
-      } catch (err) {
-        if (signal.aborted) return;
-        setQuote(null);
-      } finally {
-        if (!signal.aborted) setLoadingQuote(false);
-      }
-    },
-    [inputMint, outputMint, sellAmt],
-    250,
-    {
-      leading: () => setLoadingQuote(true),
-    }
-  );
-
-  useEffect(() => {
-    if (tokens.length && !inputMint) {
-      setInputMint(tokens[0]);
-    }
-    if (tokens.length && !outputMint) {
-      setOutputMint(tokens[1]);
-    }
-  }, [tokens, inputMint, outputMint]);
-
-  const openTokenPicker = (isInput: boolean) => {
-    if (isInput) setInputMintPickerOpen(true);
-    else setOutputMintPickerOpen(true);
-  };
-
-  const onInputTokenSelect = (token: SolanaToken) => {
-    setInputMint(token);
-    setInputMintPickerOpen(false);
-  };
-
-  const onOutputTokenSelect = (token: SolanaToken) => {
-    setOutputMint(token);
-    setOutputMintPickerOpen(false);
-  };
-
-  const switchInputAndOutputTokens = () => {
-    const prevInput = inputMint;
-    setInputMint(outputMint);
-    setOutputMint(prevInput);
-    setSellAmt(buyAmt || 0);
-    setRotatedSwapButton(!rotatedSwapButton);
-  };
-
   const handleInputPreset = (type: "half" | "max") => () => {
-    if (!inputTokenBalance?.uiAmount) return;
+    if (!inputTokenBalance?.uiAmount) {
+      return;
+    }
     setSellAmt(
       type === "half"
         ? inputTokenBalance.uiAmount / 2
         : inputTokenBalance.uiAmount
     );
   };
+  const handleInputChange = (value: number | null) => {
+    setSellAmt(value ?? 0);
+  };
+  const openTokenPicker = (isInput: boolean) => {
+    if (isInput) setInputMintPickerOpen(true);
+    else setOutputMintPickerOpen(true);
+  };
+  const onInputTokenSelect = (token: SolanaToken) => {
+    setInputMint(token);
+    setInputMintPickerOpen(false);
+  };
+  const onOutputTokenSelect = (token: SolanaToken) => {
+    setOutputMint(token);
+    setOutputMintPickerOpen(false);
+  };
+  const switchTokens = () => {
+    const prev = inputMint;
+    setInputMint(outputMint);
+    setOutputMint(prev);
+    setSellAmt(buyAmt || 0);
+    setRotatedSwapButton((v) => !v);
+  };
+
+  // helpers so we don't repeat logic
+  const availableUi = inputTokenBalance?.uiAmount ?? 0;
+  const hasWallet = !!pubkey && connected;
+  const hasBalance = sellAmt <= availableUi;
+  const validQuote =
+    !!quote && Number(quote.inAmount) > 0 && Number(quote.outAmount) > 0;
+
+  const swapMessage = useMemo(() => {
+    if (!hasWallet) return "Connect wallet";
+    if (sellAmt <= 0) return "Enter an amount";
+    if (loadingQuote && !quote) return "Loading";
+    if (!hasBalance) return "Insufficient balance";
+    return "Swap";
+  }, [hasWallet, sellAmt, loadingQuote, quote, hasBalance]);
+
+  const canSwap =
+    !!inputMint &&
+    !!outputMint &&
+    sellAmt > 0 &&
+    !loadingQuote &&
+    validQuote &&
+    hasWallet &&
+    hasBalance &&
+    buyAmt > 0;
+
+  const isSwapButtonClickable = canSwap || !hasWallet;
 
   return (
     <div className="min-h-screen w-full bg-bg text-zinc-100 p-6">
@@ -164,14 +112,23 @@ export default function SwapWidget() {
             <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400" />{" "}
             Ultra V2
           </Badge>
-          <Button size="icon" variant="ghost" aria-label="Refresh">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Refresh"
+            onClick={refetch}
+            className="hover:bg-zinc-900"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
               viewBox="0 0 24 24"
               stroke-width="1.5"
               stroke="currentColor"
-              className="size-6 text-white hover:opacity-95"
+              className={cn(
+                "size-6 text-white hover:opacity-95",
+                refetching && "animate-spin"
+              )}
             >
               <path
                 stroke-linecap="round"
@@ -185,6 +142,7 @@ export default function SwapWidget() {
         <Card className="p-4 md:p-6">
           <Section
             title="Selling"
+            className="focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/40 focus-within:shadow-[0_0_20px_4px_hsl(var(--primary))]"
             actions={
               <div className="flex items-center gap-2 justify-end text-[11px] text-zinc-400 mb-1">
                 <span className="inline-flex items-center gap-1">
@@ -199,13 +157,13 @@ export default function SwapWidget() {
                       fill="none"
                     />
                   </svg>{" "}
-                  {inputTokenBalance?.uiAmount || 0}{" "}
+                  {formatWithCommas(inputTokenBalance?.uiAmount || 0)}{" "}
                   {inputMint?.symbol || "TOKENS"}
                 </span>
                 <Button
                   size="xs"
                   variant="outline"
-                  className="text-zinc-400"
+                  className="text-zinc-400 hover:ring-primary hover:ring-2 hover:border-primary"
                   onClick={handleInputPreset("half")}
                 >
                   HALF
@@ -213,7 +171,7 @@ export default function SwapWidget() {
                 <Button
                   size="xs"
                   variant="outline"
-                  className="text-zinc-400"
+                  className="text-zinc-400 hover:ring-primary hover:ring-2 hover:border-primary"
                   onClick={handleInputPreset("max")}
                 >
                   MAX
@@ -233,6 +191,7 @@ export default function SwapWidget() {
                       variant="button"
                       ticker={inputMint.symbol}
                       iconUrl={inputMint.icon}
+                      className="hover:ring-primary hover:ring-2 hover:border-primary hover:shadow-[0_0_20px_4px_hsl(var(--primary))]"
                     />
                   ) : (
                     "Select Token"
@@ -241,13 +200,14 @@ export default function SwapWidget() {
               </div>
               <div className="text-right">
                 <NumberField
-                  value={sellAmt}
-                  onChange={handleInputChange}
+                  value={sellAmt === 0 ? "" : String(sellAmt)}
+                  onValueChange={handleInputChange}
                   customSize="xl"
                   className="pr-0"
+                  placeholder="0.00"
                 />
                 <div className="text-sm text-zinc-500">
-                  {inputMint ? `$${inputMintUsdValue}` : null}
+                  {inputMint ? `$${formatWithCommas(inputMintUsdValue)}` : null}
                 </div>
               </div>
             </Row>
@@ -259,9 +219,9 @@ export default function SwapWidget() {
               size="icon"
               variant="ghost"
               aria-label="Swap"
-              onClick={switchInputAndOutputTokens}
+              onClick={switchTokens}
             >
-              <div className="rounded-full bg-bg p-2 ring-1 ring-zinc-700">
+              <div className="rounded-full bg-bg p-2 ring-1 ring-zinc-700 hover:ring-primary hover:ring-4 hover:border-primary">
                 <IconSwap
                   className={`transition-transform duration-300 ${
                     rotatedSwapButton ? "rotate-180" : "rotate-0"
@@ -271,7 +231,6 @@ export default function SwapWidget() {
             </Button>
           </div>
 
-          {/* Buying */}
           <Section
             title="Buying"
             actions={
@@ -288,7 +247,7 @@ export default function SwapWidget() {
                       fill="none"
                     />
                   </svg>{" "}
-                  {outputTokenBalance?.uiAmount || 0}{" "}
+                  {formatWithCommas(outputTokenBalance?.uiAmount || 0)}{" "}
                   {outputMint?.symbol || "TOKENS"}
                 </span>
               </div>
@@ -306,6 +265,7 @@ export default function SwapWidget() {
                       variant="button"
                       ticker={outputMint.symbol}
                       iconUrl={outputMint.icon}
+                      className="hover:ring-primary hover:ring-2 hover:border-primary hover:shadow-[0_0_20px_4px_hsl(var(--primary))]"
                     />
                   ) : (
                     "Select Token"
@@ -326,18 +286,20 @@ export default function SwapWidget() {
                       customSize="xl"
                       className="pr-0"
                     />
-                    <div className="text-sm text-zinc-500">{`$${outputMintUsdValue}${
+                    <div className="text-sm text-zinc-500">{`$${formatWithCommas(
+                      outputMintUsdValue
+                    )}${
                       isNaN(percentChange)
                         ? ""
-                        : " (" + percentChange.toFixed(2) + "%)"
+                        : " (" +
+                          formatWithCommas(percentChange.toFixed(2)) +
+                          "%)"
                     }`}</div>
                   </>
                 )}
               </div>
             </Row>
           </Section>
-
-          <Banner>Insufficient USDC</Banner>
 
           <Divider />
 
@@ -348,7 +310,7 @@ export default function SwapWidget() {
               <span className="text-white">
                 1 {inputMint?.symbol || "Token"}
               </span>{" "}
-              ≈ {costOfInputMintInOutputMint}{" "}
+              ≈ {formatWithCommas(costOfInputMintInOutputMint)}{" "}
               <span className="text-white">
                 {outputMint?.symbol || "Token"}
               </span>
@@ -363,9 +325,14 @@ export default function SwapWidget() {
           </div>
         </Card>
 
-        {/* Action */}
-        <Button className="mt-4 w-full" variant="primary" size="lg">
-          Swap
+        <Button
+          className="mt-4 w-full"
+          variant="primary"
+          size="xl"
+          disabled={!isSwapButtonClickable}
+          onClick={onSwap}
+        >
+          {swapMessage}
         </Button>
       </div>
 
@@ -391,4 +358,6 @@ export default function SwapWidget() {
       </Modal>
     </div>
   );
-}
+};
+
+export default SwapWidget;
