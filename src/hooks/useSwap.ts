@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import type { SolanaToken } from "@lib/types";
 import type { QuoteResponse } from "@jup-ag/api";
 import { useTokens } from "@/hooks/useTokens";
@@ -7,6 +7,9 @@ import { getUSDValue } from "@lib/utils/tokens";
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 import { jup } from "@/api/jup";
 import { useBridgedWallet } from "./useBridgedWallet";
+import { apiClient } from "@/api/internal";
+import type { SwapInstructionsRequest } from "@/api/internal/modules/swap/models";
+import { WALLET_HOST_ORIGIN, WIDGET_SOURCE } from "@lib/config";
 
 export type UseSwapOptions = {
   debounceMs?: number;
@@ -14,7 +17,15 @@ export type UseSwapOptions = {
   initialOutputMintId?: string;
 };
 
+type SignTxResult = {
+  // base64-encoded *signed* tx (with signatures attached)
+  signedTxBase64: string;
+  // top-level signature (for UX / explorers)
+  signatureBase58?: string;
+};
+
 export const useSwap = (opts: UseSwapOptions = {}) => {
+  const callCounter = useRef(0);
   const { debounceMs = 250, initialInputMintId, initialOutputMintId } = opts;
 
   const { tokens } = useTokens();
@@ -169,13 +180,110 @@ export const useSwap = (opts: UseSwapOptions = {}) => {
     setRefetching(false);
   }, [refetchQuote, refetchBalances]);
 
-  const onSwap = useCallback(() => {
+  const getUnsignedTx = useCallback(
+    async (payload: SwapInstructionsRequest) => {
+      const res = await apiClient.swap.getSwapInstructions(payload);
+      return res;
+    },
+    []
+  );
+
+  const signWithWalletHost = useCallback(
+    (txBase64: string): Promise<SignTxResult> =>
+      new Promise((resolve, reject) => {
+        const id = crypto.randomUUID();
+
+        const onMessage = (ev: MessageEvent) => {
+          if (ev.origin !== WALLET_HOST_ORIGIN) return;
+          const msg = ev.data;
+          if (!msg || msg.source !== "HOST") return;
+          if (msg.type !== "WALLET/SIGN_TX_RESULT") return;
+          if (msg.id !== id) return;
+
+          window.removeEventListener("message", onMessage);
+          if (msg.ok) {
+            resolve({
+              signedTxBase64: msg.signedTxBase64,
+              signatureBase58: msg.signatureBase58,
+            });
+          } else {
+            reject(new Error(msg.error || "Sign failed"));
+          }
+        };
+
+        window.addEventListener("message", onMessage);
+
+        window.parent.postMessage(
+          {
+            id,
+            source: WIDGET_SOURCE,
+            type: "WALLET/SIGN_TX",
+            payload: { serializedTxBase64: txBase64 },
+          },
+          WALLET_HOST_ORIGIN
+        );
+      }),
+    [window.parent, WALLET_HOST_ORIGIN]
+  );
+
+  const executeOnServer = useCallback(
+    async (params: { signedTxBase64: string }) => {
+      console.log("executeOnServer", params);
+      return { signature: "yo" };
+    },
+    []
+  );
+
+  const onSwap = useCallback(async () => {
     if (!pubkey || !connected) {
       return connect();
     }
-    if (!quote) return;
-    console.log("TODO: perform swap with quote", quote);
-  }, [pubkey, connected, quote, connect]);
+
+    if (
+      !inputMint ||
+      !outputMint ||
+      !inputMint.decimals ||
+      !outputMint.decimals ||
+      sellAmt <= 0
+    ) {
+      return;
+    }
+
+    const myTurn = ++callCounter.current;
+    console.log("getting unsigned tx");
+    const { instructions, quote: finalQuote } = await getUnsignedTx({
+      userPublicKey: pubkey,
+      inputMint: inputMint.id,
+      outputMint: outputMint.id,
+      amount: Math.round(Number(sellAmt) * 10 ** inputMint.decimals),
+      dynamicSlippage: true,
+      slippageBps: 50,
+    });
+    console.log("got unsigned tx", {
+      instructions,
+      finalQuote,
+    });
+    if (myTurn !== callCounter.current) throw new Error("Superseded");
+    console.log("signing with wallet host");
+    const { signedTxBase64 } = await signWithWalletHost(instructions.txBase64);
+    console.log("got signed tx", { signedTxBase64 });
+    if (myTurn !== callCounter.current) throw new Error("Superseded");
+
+    await executeOnServer({ signedTxBase64 });
+    if (myTurn !== callCounter.current) throw new Error("Superseded");
+
+    return "foobar";
+  }, [
+    pubkey,
+    connected,
+    inputMint,
+    outputMint,
+    sellAmt,
+    connect,
+    getUnsignedTx,
+    signWithWalletHost,
+    executeOnServer,
+  ]);
 
   return {
     // state

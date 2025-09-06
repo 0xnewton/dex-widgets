@@ -1,7 +1,4 @@
-// import { QuoteResponse } from "@jup-ag/api";
-// import { Timestamp } from "firebase-admin/firestore";
-// import { ReferralID } from "../referrals";
-// import { UserID } from "../users";
+import type { QuoteResponse } from "@jup-ag/api";
 
 export type QuoteID = string;
 
@@ -21,7 +18,7 @@ export interface QuoteWithoutReferral {
   amount: string;
   slippageBps: number;
 
-  quote: any;
+  quote: QuoteResponse;
 }
 
 export interface QuoteWithReferralDB

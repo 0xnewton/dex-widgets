@@ -66,6 +66,11 @@ export type WidgetToHost =
       type: "IFRAME/RESIZE";
       height: number;
     }
+  | {
+      source: typeof WIDGET_SOURCE;
+      type: "WALLET/SIGN_TX";
+      payload: { serializedTxBase64: string };
+    }
   | WidgetAuthToHost;
 
 // Host -> Widget
@@ -98,6 +103,14 @@ export type HostToWidget =
       ok: boolean;
       error?: string;
       txid?: string;
+    }
+  | {
+      source: typeof HOST_SOURCE;
+      type: "WALLET/SIGN_TX_RESULT";
+      ok: boolean;
+      error?: string;
+      signedTxBase64?: string;
+      signatureBase58?: string;
     }
   | HostAuthToWidget;
 

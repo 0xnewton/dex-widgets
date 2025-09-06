@@ -98,6 +98,10 @@ class WalletBridgeHost {
           await this.handleSendTx(win, msg.payload);
           break;
 
+        case "WALLET/SIGN_TX":
+          await this.handleSignTx(win, msg.payload);
+          break;
+
         case "IFRAME/RESIZE":
           // no-op here
           break;
@@ -177,6 +181,31 @@ class WalletBridgeHost {
   };
 
   // ---- wallet ops ----
+
+  private async handleSignTx(
+    replyTo: Window,
+    payload: { serializedTxBase64: string }
+  ) {
+    try {
+      const { signedBase64, signatureBase58 } = await this.sol.signTx(
+        payload.serializedTxBase64
+      );
+      this.reply(replyTo, {
+        source: HOST_SOURCE,
+        type: "WALLET/SIGN_TX_RESULT",
+        ok: true,
+        signedTxBase64: signedBase64,
+        signatureBase58,
+      });
+    } catch (e) {
+      this.reply(replyTo, {
+        source: HOST_SOURCE,
+        type: "WALLET/SIGN_TX_RESULT",
+        ok: false,
+        error: e?.message || String(e),
+      });
+    }
+  }
 
   private async handleConnect(replyTo: Window) {
     try {

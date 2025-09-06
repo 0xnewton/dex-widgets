@@ -41,7 +41,6 @@ export class BaseApiController {
     opts?: RequestOpts;
   }): Promise<T> {
     const cfg = await this.buildConfig(opts, queryParams);
-    console.log(cfg, url);
     const res = await this.axios.post<T>(url, data, cfg);
     return res.data;
   }

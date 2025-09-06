@@ -240,6 +240,51 @@ export class SolanaHost implements Web3Host<SolanaState> {
     throw new Error("signMessage not supported by the selected wallet");
   }
 
+  /** Sign a base64-serialized transaction and return signed bytes (no send) */
+  async signTx(
+    serializedTxBase64: string
+  ): Promise<{ signedBase64: string; signatureBase58?: string }> {
+    const txBytes = base64ToBytes(serializedTxBase64);
+
+    // Wallet Standard: signTransaction
+    if (this.wallet && isSolanaSignTransactionWallet(this.wallet)) {
+      const acc = this.wallet.accounts?.[0];
+      if (!acc) throw new Error("No account selected");
+      const { signTransaction } =
+        this.wallet.features["solana:signTransaction"];
+      const res = await signTransaction({ account: acc, transaction: txBytes });
+
+      // Wallets return either { signedTransaction } or a Uint8Array
+      const raw: Uint8Array = res?.signedTransaction ?? res?.transaction ?? res;
+      if (!(raw instanceof Uint8Array))
+        throw new Error("Unexpected signTransaction result");
+
+      // If you want to extract the first signature, you’d need to parse bytes (optional).
+      // Leaving signatureBase58 undefined to keep things wallet-agnostic.
+      return { signedBase64: bytesToBase64(raw) };
+    }
+
+    // Legacy Phantom: signTransaction
+    const a = window.phantom?.solana ?? window.solana;
+    if (a?.signTransaction) {
+      const signed = await a.signTransaction(txBytes);
+      // Some providers return an object with serialize(); others return raw bytes
+      const raw = signed?.serialize
+        ? signed.serialize()
+        : signed?.raw || signed;
+      return { signedBase64: bytesToBase64(raw) };
+    }
+
+    // If a wallet only supports signAndSendTransaction, we cannot “sign-only”.
+    if (this.wallet && isSolanaSignAndSendTransactionWallet(this.wallet)) {
+      throw new Error(
+        "This wallet does not support sign-only. Enable signTransaction or pick another wallet."
+      );
+    }
+
+    throw new Error("No compatible signTransaction available");
+  }
+
   /** Send a base64-serialized transaction; prefers signAndSend if available */
   async sendTx(serializedTxBase64: string): Promise<string> {
     const txBytes = base64ToBytes(serializedTxBase64);
