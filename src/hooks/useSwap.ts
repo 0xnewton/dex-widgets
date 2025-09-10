@@ -235,6 +235,13 @@ export const useSwap = (opts: UseSwapOptions = {}) => {
   );
 
   const onSwap = useCallback(async () => {
+    console.log("onSwap", {
+      pubkey,
+      connected,
+      inputMint,
+      outputMint,
+      sellAmt,
+    });
     if (!pubkey || !connected) {
       return connect();
     }
@@ -250,7 +257,6 @@ export const useSwap = (opts: UseSwapOptions = {}) => {
     }
 
     const myTurn = ++callCounter.current;
-    console.log("getting unsigned tx");
     const { instructions, quote: finalQuote } = await getUnsignedTx({
       userPublicKey: pubkey,
       inputMint: inputMint.id,

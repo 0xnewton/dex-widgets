@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { use, useMemo, useState } from "react";
 import {
   Row,
   Badge,
@@ -77,32 +77,58 @@ const SwapWidget = () => {
     setRotatedSwapButton((v) => !v);
   };
 
-  // helpers so we don't repeat logic
-  const availableUi = inputTokenBalance?.uiAmount ?? 0;
-  const hasWallet = !!pubkey && connected;
-  const hasBalance = sellAmt <= availableUi;
-  const validQuote =
-    !!quote && Number(quote.inAmount) > 0 && Number(quote.outAmount) > 0;
+  const { isSwapButtonClickable, swapMessage } = useMemo(() => {
+    const availableUi = inputTokenBalance?.uiAmount ?? 0;
+    const hasWallet = !!pubkey && connected;
+    const hasBalance = sellAmt <= availableUi;
+    const validQuote =
+      !!quote && Number(quote.inAmount) > 0 && Number(quote.outAmount) > 0;
 
-  const swapMessage = useMemo(() => {
-    if (!hasWallet) return "Connect wallet";
-    if (sellAmt <= 0) return "Enter an amount";
-    if (loadingQuote && !quote) return "Loading";
-    if (!hasBalance) return "Insufficient balance";
-    return "Swap";
-  }, [hasWallet, sellAmt, loadingQuote, quote, hasBalance]);
+    let swapMessage: string;
+    if (!hasWallet) {
+      swapMessage = "Connect wallet";
+    } else if (sellAmt <= 0) {
+      swapMessage = "Enter an amount";
+    } else if (loadingQuote && !quote) {
+      swapMessage = "Loading";
+    } else if (!hasBalance) {
+      swapMessage = "Insufficient balance";
+    } else {
+      swapMessage = "Swap";
+    }
 
-  const canSwap =
-    !!inputMint &&
-    !!outputMint &&
-    sellAmt > 0 &&
-    !loadingQuote &&
-    validQuote &&
-    hasWallet &&
-    hasBalance &&
-    buyAmt > 0;
+    const canSwap =
+      !!inputMint &&
+      !!outputMint &&
+      sellAmt > 0 &&
+      !loadingQuote &&
+      validQuote &&
+      hasWallet &&
+      hasBalance &&
+      buyAmt > 0;
 
-  const isSwapButtonClickable = canSwap || !hasWallet;
+    const isSwapButtonClickable = canSwap || !hasWallet;
+
+    return {
+      isSwapButtonClickable,
+      canSwap,
+      swapMessage,
+      availableUi,
+      hasWallet,
+      hasBalance,
+      validQuote,
+    };
+  }, [
+    inputMint,
+    outputMint,
+    sellAmt,
+    loadingQuote,
+    quote,
+    buyAmt,
+    pubkey,
+    connected,
+    inputTokenBalance,
+  ]);
 
   return (
     <div className="min-h-screen w-full bg-bg text-zinc-100 p-6">
