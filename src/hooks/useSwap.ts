@@ -158,7 +158,6 @@ export const useSwap = (opts: UseSwapOptions = {}) => {
         outputMint: outputMint.id,
         amount: Math.round(Number(sellAmt) * 10 ** inputMint.decimals),
         dynamicSlippage: true,
-        slippageBps: 50,
       });
       setQuote(q);
       return q;
